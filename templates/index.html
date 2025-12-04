@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>LLM Chatbot</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body{font-family: Arial, Helvetica, sans-serif; background:#f5f5f7; padding:20px}
+    .chat{max-width:800px;margin:0 auto;background:#fff;border-radius:10px;padding:16px;box-shadow:0 6px 18px rgba(0,0,0,0.06)}
+    .messages{height:60vh;overflow:auto;padding:8px;border:1px solid #eee;border-radius:6px;background:#fafafa}
+    .msg{margin:8px 0;padding:10px;border-radius:8px;max-width:80%}
+    .user{background:#d1e7ff; align-self:flex-end}
+    .bot{background:#eef2ff}
+    .row{display:flex;gap:8px;margin-top:12px}
+    textarea{width:100%;height:64px;padding:8px;border-radius:6px;border:1px solid #ddd;resize:none}
+    button{padding:10px 14px;border-radius:6px;border:none;background:#3b82f6;color:white;cursor:pointer}
+    .meta{font-size:12px;color:#666;margin-bottom:8px}
+  </style>
+</head>
+<body>
+  <div class="chat">
+    <h2>LLM Chatbot</h2>
+    <div class="meta">Backend: Flask · API: OpenAI Chat API. Make sure <code>OPENAI_API_KEY</code> is set on the server.</div>
+    <div id="messages" class="messages" style="display:flex;flex-direction:column"></div>
+
+    <div class="row">
+      <textarea id="input" placeholder="Ask anything..."></textarea>
+      <div style="width:110px;display:flex;flex-direction:column">
+        <button id="send">Send</button>
+        <button id="clear" style="margin-top:8px;background:#ef4444">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const messagesEl = document.getElementById('messages');
+    const inputEl = document.getElementById('input');
+    const sendBtn = document.getElementById('send');
+    const clearBtn = document.getElementById('clear');
+
+    function appendMsg(text, who){
+      const div = document.createElement('div');
+      div.className = 'msg ' + (who==='user' ? 'user' : 'bot');
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    sendBtn.onclick = async () => {
+      const msg = inputEl.value.trim();
+      if(!msg) return;
+      appendMsg(msg, 'user');
+      inputEl.value = '';
+      appendMsg('Thinking...', 'bot');
+      try {
+        const res = await fetch('/chat', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({message: msg})
+        });
+        const data = await res.json();
+        // remove the last 'Thinking...' message
+        const last = messagesEl.querySelectorAll('.msg.bot');
+        if(last.length) last[last.length-1].remove();
+
+        if(data.reply){
+          appendMsg(data.reply, 'bot');
+        } else if(data.error){
+          appendMsg('Error: ' + data.error, 'bot');
+        } else {
+          appendMsg('Unexpected response', 'bot');
+        }
+      } catch (err){
+        appendMsg('Network error: ' + err.message, 'bot');
+      }
+    };
+
+    clearBtn.onclick = () => { messagesEl.innerHTML = ''; }
+    inputEl.addEventListener('keydown', (e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendBtn.click(); }});
+  </script>
+</body>
+</html>

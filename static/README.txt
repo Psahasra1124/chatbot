@@ -1,0 +1,1 @@
+Static folder for future assets (CSS/JS/images).
